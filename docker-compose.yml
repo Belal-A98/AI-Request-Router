@@ -1,0 +1,128 @@
+name: airr-public
+
+x-runtime: &runtime
+  DATABASE_URL: ${AIRR_API_DATABASE_URL:?Set the API role URL}
+  AIRR_ENV: production
+  AIRR_COOKIE_SECURE: "true"
+  AIRR_SOURCE_KEY: ${AIRR_SOURCE_KEY:?Set a generated source credential}
+  AIRR_REVIEWER_KEY: ${AIRR_REVIEWER_KEY:?Preserve the legacy credential during migration}
+  AIRR_CSRF_KEYS_JSON: ${AIRR_CSRF_KEYS_JSON:?Set independent CSRF keys}
+  AIRR_CSRF_KEY_ID: ${AIRR_CSRF_KEY_ID:-k1}
+  AIRR_PROTECTION_KEY: ${AIRR_PROTECTION_KEY:?Set an independent protection key}
+  AIRR_CURSOR_KEY: ${AIRR_CURSOR_KEY:?Set an independent cursor key}
+  AIRR_DEDUPE_KEY: ${AIRR_DEDUPE_KEY:?Set the durable dedupe key}
+  AIRR_CLASSIFIER_MODE: ${AIRR_CLASSIFIER_MODE:-rules}
+  AIRR_ENABLE_EXTERNAL_DELIVERY: ${AIRR_ENABLE_EXTERNAL_DELIVERY:-false}
+  AIRR_DESTINATION_HOSTS: ${AIRR_DESTINATION_HOSTS:-}
+  AIRR_DESTINATION_SECRETS_JSON: ${AIRR_DESTINATION_SECRETS_JSON:-{}}
+  AIRR_WEBHOOK_SECRET: ${AIRR_WEBHOOK_SECRET:-}
+  AIRR_WEBHOOK_SOURCE_KEYS_JSON: ${AIRR_WEBHOOK_SOURCE_KEYS_JSON:-{}}
+  AIRR_LLM_BASE_URL: ${AIRR_LLM_BASE_URL:-https://api.openai.com/v1}
+  AIRR_LLM_API_KEY: ${AIRR_LLM_API_KEY:-}
+  AIRR_LLM_MODEL: ${AIRR_LLM_MODEL:-}
+  AIRR_LLM_DAILY_BUDGET: ${AIRR_LLM_DAILY_BUDGET:-0}
+  AIRR_LLM_RESERVATION: ${AIRR_LLM_RESERVATION:-0}
+  AIRR_LLM_INPUT_COST: ${AIRR_LLM_INPUT_COST:-0}
+  AIRR_LLM_OUTPUT_COST: ${AIRR_LLM_OUTPUT_COST:-0}
+  AIRR_LLM_PRICE_REFERENCE: ${AIRR_LLM_PRICE_REFERENCE:-}
+  AIRR_RETENTION_PROFILE: ${AIRR_RETENTION_PROFILE:-}
+  FORWARDED_ALLOW_IPS: ${AIRR_TRUSTED_PROXY_IPS:-127.0.0.1}
+
+x-app: &app
+  image: airr-public:${AIRR_BUILD_SHA:?Set the exact commit SHA}
+  build:
+    context: .
+    dockerfile: Dockerfile
+    args:
+      AIRR_BUILD_SHA: ${AIRR_BUILD_SHA:?Set the exact commit SHA}
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 30s
+  environment: *runtime
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: {max-size: "10m", max-file: "3"}
+
+services:
+  operator:
+    <<: *app
+    profiles: [tools]
+    restart: "no"
+    command: [python, -m, airr.user_admin, --help]
+    environment:
+      <<: *runtime
+      DATABASE_URL: ${DATABASE_URL:?Set the operator migration URL}
+    depends_on:
+      db-provisioner: {condition: service_completed_successfully}
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${AIRR_DB_USER:-airr}
+      POSTGRES_PASSWORD: ${AIRR_DB_PASSWORD:?Preserve or generate the database password}
+      POSTGRES_DB: ${AIRR_DB_NAME:-airr}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  migrator:
+    <<: *app
+    restart: "no"
+    command: [alembic, upgrade, head]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the operator migration URL}
+      AIRR_DEDUPE_KEY: ${AIRR_DEDUPE_KEY:?Preserve the durable dedupe key}
+    depends_on:
+      db: {condition: service_healthy}
+  db-provisioner:
+    <<: *app
+    restart: "no"
+    command: [python, scripts/provision_db_roles.py]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set the operator migration URL}
+      AIRR_API_DB_PASSWORD: ${AIRR_API_DB_PASSWORD:?Set the API role password}
+      AIRR_WORKER_DB_PASSWORD: ${AIRR_WORKER_DB_PASSWORD:?Set the worker role password}
+      AIRR_RETENTION_DB_PASSWORD: ${AIRR_RETENTION_DB_PASSWORD:?Set the retention role password}
+    depends_on:
+      migrator: {condition: service_completed_successfully}
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:${AIRR_PORT:-8000}:8000"
+    volumes:
+      - ${AIRR_RECEIPT_DIR:-./operator-receipts}:/run/airr:ro
+    depends_on:
+      db-provisioner: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=5)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+  worker-classifier:
+    <<: *app
+    command: [python, -m, airr.worker, classify, --daemon]
+    environment:
+      <<: *runtime
+      DATABASE_URL: ${AIRR_WORKER_DATABASE_URL:?Set the worker role URL}
+    depends_on:
+      db-provisioner: {condition: service_completed_successfully}
+  worker-delivery:
+    <<: *app
+    command: [python, -m, airr.worker, deliver, --daemon]
+    environment:
+      <<: *runtime
+      DATABASE_URL: ${AIRR_WORKER_DATABASE_URL:?Set the worker role URL}
+    depends_on:
+      db-provisioner: {condition: service_completed_successfully}
+
+volumes:
+  pgdata:
