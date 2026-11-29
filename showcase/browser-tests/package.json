@@ -1,0 +1,11 @@
+{
+  "name": "airr-showcase-browser-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node workflow.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

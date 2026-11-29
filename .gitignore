@@ -21,3 +21,12 @@ private-learning/
 private-release/
 *agent*.md
 *learning*.md
+
+# Local showcase state and tool outputs
+.local/
+node_modules/
+test-results/
+.ruff_cache/
+*.tsbuildinfo
+*.sqlite-shm
+*.sqlite-wal

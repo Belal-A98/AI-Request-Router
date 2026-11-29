@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AIRR — Request review workspace</title>
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/app.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body>
+    <main id="login-screen" class="login-screen">
+      <form id="login-form" class="login-card">
+        <div class="brand-mark">A</div>
+        <p class="eyebrow">AI REQUEST ROUTER · ENGINEERING SHOWCASE</p>
+        <h1>Your request workflow,<br />in clear view.</h1>
+        <p class="muted">
+          Sign in with the local password you chose when starting this sample.
+        </p>
+        <label
+          >Demo password<input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+        /></label>
+        <button class="primary" type="submit">
+          Open workspace <span aria-hidden="true">→</span>
+        </button>
+        <p id="login-error" role="alert"></p>
+        <p class="footnote">
+          Local sample · Synthetic data only · No external AI calls
+        </p>
+      </form>
+    </main>
+
+    <div id="workspace" class="workspace" hidden>
+      <aside class="sidebar">
+        <a href="#inbox" class="brand"
+          ><span class="brand-mark">A</span
+          ><span>AIRR<small>Request operations</small></span></a
+        >
+        <p class="nav-label">WORKSPACE</p>
+        <nav aria-label="Workspace">
+          <button data-view="inbox" class="nav active">
+            Request inbox <span>↗</span></button
+          ><button data-view="policies" class="nav">
+            Approval policy <span>◇</span></button
+          ><button data-view="activity" class="nav">
+            Activity journal <span>≡</span>
+          </button>
+        </nav>
+        <div class="sidebar-note">
+          <span class="status-dot"></span
+          ><strong>Public engineering sample</strong>
+          <p>
+            Explore the workflow locally. The classifier uses transparent
+            keyword rules.
+          </p>
+        </div>
+        <a
+          class="repo-link"
+          href="https://github.com/Belal-A98/AI-Request-Router"
+          target="_blank"
+          rel="noopener noreferrer"
+          >View source on GitHub ↗</a
+        >
+      </aside>
+      <div class="main-column">
+        <header class="topbar">
+          <span
+            >Operations / <strong id="breadcrumb">Request inbox</strong></span
+          >
+          <div class="top-actions">
+            <span class="pill neutral">LOCAL WORKSPACE</span
+            ><button id="logout" class="quiet">Sign out</button>
+          </div>
+        </header>
+        <div class="page-content">
+          <div id="notice" role="status" class="notice" hidden></div>
+          <section id="inbox-view">
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">REQUEST OPERATIONS</p>
+                <h1>Every request. A clear next step.</h1>
+                <p class="muted">
+                  Classify, review and track decisions in one focused workspace.
+                </p>
+              </div>
+              <button id="new-request" class="primary">＋ New request</button>
+            </div>
+            <div class="stats" aria-label="Request metrics">
+              <article>
+                <span>Total requests</span><strong id="stat-total">0</strong
+                ><small>Across this local workspace</small>
+              </article>
+              <article>
+                <span>Awaiting review</span><strong id="stat-pending">0</strong
+                ><small>Ready for a human decision</small>
+              </article>
+              <article>
+                <span>Completed</span><strong id="stat-completed">0</strong
+                ><small>Recorded in the internal outbox</small>
+              </article>
+              <article>
+                <span>Rejected</span><strong id="stat-rejected">0</strong
+                ><small>No delivery was created</small>
+              </article>
+            </div>
+            <div class="panel inbox-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>Request inbox</h2>
+                  <p class="muted">
+                    Select a request to inspect its classification and decision
+                    history.
+                  </p>
+                </div>
+                <button id="refresh" class="quiet">↻ Refresh</button>
+              </div>
+              <div class="toolbar">
+                <label class="compact"
+                  >Status<select id="status-filter" aria-label="Status">
+                    <option value="">All requests</option>
+                    <option value="PENDING_REVIEW">Awaiting review</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="REJECTED">Rejected</option>
+                  </select></label
+                ><span id="result-count" class="muted"></span>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>REQUEST</th>
+                      <th>CATEGORY</th>
+                      <th>PRIORITY</th>
+                      <th>STATUS</th>
+                      <th>APPROVAL</th>
+                      <th><span class="sr-only">Inspect request</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="request-rows"></tbody>
+                </table>
+              </div>
+              <div id="empty-state" class="empty-state" hidden>
+                <span aria-hidden="true">◇</span>
+                <h3>Your queue starts here</h3>
+                <p>
+                  Create a synthetic invoice, support issue or refund request to
+                  explore the workflow.
+                </p>
+              </div>
+              <div class="pagination">
+                <button id="previous" class="quiet">← Previous</button
+                ><span id="page-count"></span
+                ><button id="next" class="quiet">Next →</button>
+              </div>
+            </div>
+            <div class="scope-note">
+              <strong>Transparent by design.</strong> This sample uses
+              deterministic rules and internal delivery. Live model profiles and
+              external connectors belong to the separately maintained product.
+            </div>
+          </section>
+
+          <section id="policies-view" hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">GUARDED AUTOMATION</p>
+                <h1>Automate the routine. Review the sensitive.</h1>
+                <p class="muted">
+                  Save a draft, test a sample, then explicitly activate it.
+                </p>
+              </div>
+              <span id="policy-status" class="pill neutral"
+                >Human review is the default</span
+              >
+            </div>
+            <div class="policy-layout">
+              <div class="panel">
+                <h2>Approval conditions</h2>
+                <p class="muted">
+                  Any matching human-review phrase overrides automatic approval.
+                </p>
+                <form id="policy-form" class="form-stack">
+                  <label
+                    >Eligible category<select id="policy-category">
+                      <option value="billing">Billing</option>
+                      <option value="support">Support</option>
+                      <option value="sales">Sales</option>
+                      <option value="other">Other</option>
+                    </select></label
+                  >
+                  <label
+                    >Eligible priority<select id="policy-priority">
+                      <option value="normal">Normal</option>
+                      <option value="low">Low</option>
+                      <option value="high">High</option>
+                    </select></label
+                  >
+                  <label
+                    >Minimum rule score<input
+                      id="policy-score"
+                      type="number"
+                      min="0.8"
+                      max="1"
+                      step="0.01"
+                      required
+                      value="0.95"
+                  /></label>
+                  <label
+                    >Always require human review for<textarea
+                      id="policy-keywords"
+                      rows="3"
+                      required
+                    >
+refund, chargeback, security</textarea
+                    ><small
+                      >Comma-separated literal phrases. This is not semantic
+                      risk detection.</small
+                    ></label
+                  >
+                  <button class="primary" type="submit">Save draft</button>
+                </form>
+              </div>
+              <div class="panel">
+                <h2>Preview before activation</h2>
+                <p class="muted">
+                  A preview creates no request or delivery. Rule scores are
+                  illustrative, not measured AI accuracy.
+                </p>
+                <form id="preview-form" class="form-stack">
+                  <label
+                    >Sample subject<input
+                      id="sample-subject"
+                      required
+                      maxlength="200"
+                      value="Invoice copy" /></label
+                  ><label
+                    >Sample message<textarea
+                      id="sample-message"
+                      required
+                      rows="3"
+                      maxlength="6000"
+                    >
+Please send a copy of our invoice.</textarea></label
+                  ><button class="quiet" type="submit">
+                    Preview saved draft
+                  </button>
+                </form>
+                <div id="preview-result" class="preview-result" hidden></div>
+                <div class="actions">
+                  <button id="activate-policy" class="primary" disabled>
+                    Activate reviewed draft</button
+                  ><button id="pause-policy" class="danger" disabled>
+                    Pause policy
+                  </button>
+                </div>
+                <p class="footnote">
+                  Saving does not change the active policy. Pausing affects new
+                  requests; completed deliveries remain recorded.
+                </p>
+                <p id="policy-revision" class="muted"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="activity-view" hidden>
+            <div class="page-heading">
+              <div>
+                <p class="eyebrow">TRACEABILITY</p>
+                <h1>Decisions with a history.</h1>
+                <p class="muted">
+                  The latest 100 workflow events. Request bodies are not copied
+                  automatically.
+                </p>
+              </div>
+            </div>
+            <div id="activity-list" class="panel"></div>
+          </section>
+          <footer>
+            AI Request Router · Public engineering showcase
+            <a
+              href="https://www.youtube.com/watch?v=nx6L5UTYPjk"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Watch the full product demo ↗</a
+            >
+          </footer>
+        </div>
+      </div>
+    </div>
+
+    <dialog id="create-dialog">
+      <form id="create-form" class="form-stack">
+        <div class="dialog-heading">
+          <h2>Create a request</h2>
+          <button
+            type="button"
+            data-close="create-dialog"
+            class="quiet"
+            aria-label="Close create request"
+          >
+            ✕
+          </button>
+        </div>
+        <p class="muted">
+          Use synthetic data. Classification runs immediately with the rules
+          engine.
+        </p>
+        <label
+          >External ID<input
+            name="external_id"
+            id="external-id"
+            required
+            maxlength="100" /></label
+        ><label
+          >Subject<input
+            name="subject"
+            required
+            maxlength="200"
+            placeholder="Invoice copy for our records" /></label
+        ><label
+          >Message<textarea
+            name="message"
+            required
+            rows="5"
+            maxlength="6000"
+            placeholder="Please send a copy of invoice 1001."
+          ></textarea></label
+        ><button class="primary" type="submit">Create and classify</button>
+        <p id="create-error" role="alert"></p>
+      </form>
+    </dialog>
+    <dialog id="detail-dialog" class="detail-dialog">
+      <div class="dialog-heading">
+        <h2>Request inspection</h2>
+        <button
+          data-close="detail-dialog"
+          class="quiet"
+          aria-label="Close request inspection"
+        >
+          ✕
+        </button>
+      </div>
+      <div id="detail-content"></div>
+    </dialog>
+  </body>
+</html>
