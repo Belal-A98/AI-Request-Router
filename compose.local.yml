@@ -1,0 +1,18 @@
+# Local HTTP profile only. The base configuration retains Secure cookies for HTTPS.
+services:
+  api:
+    environment:
+      AIRR_ENV: local
+      AIRR_COOKIE_SECURE: "false"
+  worker-classifier:
+    environment:
+      AIRR_ENV: local
+      AIRR_COOKIE_SECURE: "false"
+  worker-delivery:
+    environment:
+      AIRR_ENV: local
+      AIRR_COOKIE_SECURE: "false"
+  operator:
+    environment:
+      AIRR_ENV: local
+      AIRR_COOKIE_SECURE: "false"
